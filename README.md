@@ -147,6 +147,8 @@ planilha com os dados - {{ JSON.stringify ($json.data) }}
 
 ## Demonstração 
 
+- Clique para ver em tela cheia, para melhora da qualidade
+
 
 https://github.com/user-attachments/assets/b51cb39d-324a-4dfb-ae54-f233f9eb799d
 
