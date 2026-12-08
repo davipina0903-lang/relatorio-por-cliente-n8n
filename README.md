@@ -145,6 +145,13 @@ planilha com os dados - {{ JSON.stringify ($json.data) }}
 - O acabamento visual da planilha e a aba LEIA-ME foram aplicados por um **agente de IA (Claude) conectado ao Google Sheets**, e o texto deste README foi redigido com ajuda dele.
 - As fórmulas, o gabarito, o fluxo no n8n, o prompt e os testes foram feitos por mim.
 
+## Demonstração 
+
+
+https://github.com/user-attachments/assets/b51cb39d-324a-4dfb-ae54-f233f9eb799d
+
+
+
 ---
 
 Feito por **Davi William de Pina**.
