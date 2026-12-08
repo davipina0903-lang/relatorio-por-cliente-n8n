@@ -1,68 +1,80 @@
-Relatório mensal por cliente com n8n + IA
+# Relatório mensal por cliente: planilha de atendimentos + n8n + IA
 
-O fluxo lê uma planilha de atendimentos, monta o relatório do mês de cada cliente com IA e envia um e-mail separado para cada um. Tudo automático, com um clique.
+Automação que lê a planilha de atendimentos de uma assistência técnica, usa IA para escrever o relatório do mês de **cada cliente** e envia um **e-mail separado para cada um**, com o total, a lista de serviços e os pendentes em destaque. Tudo com um clique.
 
-Todos os dados são fictícios: empresas, valores, atendimentos e e-mails (seu-email+c01@exemplo.com).
+> ⚠️ **Aviso:** todos os dados deste projeto são 100% fictícios, gerados com IA. Empresas, valores, atendimentos e e-mails (`seu-email+c01@exemplo.com`) não são reais.
 
-Fluxo no n8n
+---
 
-O problema
+## O problema
 
-O projeto nasceu de um pedido real que vi no GetNinjas:
+O projeto nasceu de um pedido real que encontrei no GetNinjas:
 
-"Preciso achar uma solução para gerar o relatório de cada cliente que tenho. Os dados estão em 1 planilha de Excel. Toda vez que preciso emitir o relatório…"
+> *"Preciso achar uma solução para gerar o relatório de cada cliente que tenho. Os dados estão em 1 planilha de Excel. Toda vez que preciso emitir o relatório…"*
 
-É uma dor comum em empresas pequenas: os dados já estão na planilha, mas alguém precisa abrir, filtrar cliente por cliente, somar, escrever o texto e mandar o e-mail. Para simular o caso, criei a VOLTEX Assistência Técnica, que atende 5 empresas com contrato de manutenção mensal e registrou 27 atendimentos em novembro.
+É uma dor comum em empresas pequenas: os dados já estão na planilha, mas todo fim de mês alguém precisa filtrar cliente por cliente, somar os valores, escrever o texto e mandar o e-mail, um por um.
 
-O que o fluxo faz
-Iniciar manualmente: um clique dispara o fluxo.
-Ler clientes: lê a aba CLIENTES do Google Sheets.
-Para cada cliente (Loop Over Items, um por vez): cada volta do loop cuida de um cliente.
-Ler atendimentos do cliente: busca na aba ATENDIMENTO só as linhas daquele cliente.
-Juntar atendimentos: o Aggregate transforma as várias linhas em um único item.
-Escrever relatório (IA): um modelo da OpenAI escreve o texto seguindo um molde fixo.
-Enviar relatório por e-mail: o Gmail manda o e-mail para o endereço do cliente e o fluxo volta para o próximo.
+Para simular o caso, criei a **VOLTEX Assistência Técnica**, que atende **5 empresas** com contrato de manutenção mensal e registrou **27 atendimentos** em novembro.
 
-A IA e o Gmail ficam dentro do loop de propósito. Assim, cada texto e cada e-mail ficam ligados ao cliente daquela volta, e não tem como o relatório de um ir para o e-mail de outro.
+## A solução
 
-A regra principal: a conta fica na planilha, a IA só escreve
+- A **planilha** calcula sozinha, para cada cliente, a quantidade de atendimentos, o total em R$ e quantos estão pendentes.
+- O **n8n** passa por um cliente de cada vez: busca só os atendimentos dele, a **IA** escreve o relatório seguindo um molde fixo e o **Gmail** envia para o e-mail daquele cliente.
+- Se o cliente tiver algum serviço **pendente**, o e-mail mostra o valor dentro do total e um bloco de **Atenção** explicando qual serviço está pendente.
 
-Modelos de linguagem erram conta. Por isso nenhum número é calculado pela IA:
+## Como funciona
 
-a aba CLIENTES calcula a quantidade de atendimentos, o total em R$ e os pendentes com CONT.SES e SOMASES;
-o prompt recebe esses números prontos, com rótulos, e a ordem "nunca recalcule";
-a IA só transforma os números em texto, seguindo um molde.
-Prova: a aba GABARITO
+![Fluxo no n8n](prints/fluxo-n8n.png)
 
-Antes de confiar na automação, montei a aba GABARITO com os valores esperados para cada cliente (usando PROCX) e conferi os e-mails recebidos contra ela.
+1. **Iniciar manualmente:** um clique dispara o fluxo no fechamento do mês.
+2. **Ler clientes:** busca a aba `CLIENTES` no Google Sheets, um item por cliente.
+3. **Para cada cliente:** o *Loop Over Items* (lote de 1) faz o fluxo tratar um cliente por vez.
+4. **Ler atendimentos do cliente:** busca na aba `ATENDIMENTO` só as linhas com o ID daquele cliente.
+5. **Juntar atendimentos:** o *Aggregate* junta todas as linhas num pacote só, para a IA ler o mês inteiro do cliente de uma vez.
+6. **Escrever relatório (IA):** a IA recebe os números prontos da planilha e a lista de serviços e escreve o texto no molde.
+7. **Enviar relatório por e-mail:** o Gmail envia com o assunto `Relatório de Novembro - <Empresa>` e o fluxo volta para o próximo cliente.
+8. **Aviso de erro:** se qualquer nó falhar, um segundo workflow manda um e-mail avisando a falha.
 
-Gabarito
+## Destaques
 
-Resultado: os e-mails
+- **A conta é da planilha e o texto é da IA:** os números saem de `CONT.SES` e `SOMASES`, e o prompt manda a IA **nunca recalcular**. Isso evita que a IA erre conta ou invente valor.
+- **IA e Gmail dentro do loop:** cada texto e cada e-mail ficam presos ao cliente da rodada, então o relatório de um cliente nunca vai para o e-mail de outro.
+- **Gabarito como prova:** a aba `GABARITO` guarda os valores esperados de cada cliente (com `PROCX`), e os e-mails recebidos foram conferidos contra ela.
+- **Pendentes sem invenção:** se a descrição não explica por que o serviço está pendente, a IA escreve "não informado", em vez de criar um motivo.
+- **Fórmulas à prova de crescimento:** os intervalos usam coluna inteira (`$B:$B`), então um atendimento novo entra na conta sem mexer na fórmula.
+- **Monitoramento:** workflow de erro ligado ao fluxo principal.
 
-Três casos diferentes:
+## Prints
 
-Cliente	Situação	Print
-C01, Lan House Ponto Gamer	10 atendimentos, com 1 pendente	email-c01
-C04, TeleConecta	8 atendimentos, com 1 pendente	email-c04
-C05, Neurônio Labs	2 atendimentos, sem pendência	email-c05
+**E-mail com pendente:** TeleConecta, 8 atendimentos, R$ 240 pendentes dentro do total
+![E-mail C04](prints/email-c04.png)
 
-E-mail do cliente C01
+**E-mail com pendente:** Lan House Ponto Gamer, o cliente com mais atendimentos no mês (10)
+![E-mail C01](prints/email-c01.png)
 
-A planilha
-Aba	O que tem
-LEIA-ME	Explicação da planilha e de como usar
-CLIENTES	Cadastro, contrato e os totais do mês (calculados por fórmula)
-ATENDIMENTO	Um atendimento por linha: data, equipamento, descrição, valor e status
-GABARITO	Valores esperados, para conferir os e-mails
+**E-mail sem pendência:** Neurônio Labs, tudo em dia
+![E-mail C05](prints/email-c05.png)
 
-Aba CLIENTES Aba ATENDIMENTO
+**Aba CLIENTES:** o cadastro e os totais do mês, calculados por fórmula
+![Aba CLIENTES](prints/planilha-clientes.png)
 
-O prompt
+**Aba ATENDIMENTO:** um atendimento por linha, com data, equipamento, descrição, valor e status
+![Aba ATENDIMENTO](prints/planilha-atendimentos.png)
 
-Escrevi o prompt em partes: papel, números prontos, regras e um molde fixo. As expressões {{ }} são do n8n e puxam os dados do cliente da volta atual.
+**Aba GABARITO:** os valores esperados, para conferir os e-mails
+![Aba GABARITO](prints/planilha-gabarito.png)
 
-text
+**Aba LEIA-ME:** como usar a planilha
+![Aba LEIA-ME](prints/planilha-leiame.png)
+
+## O prompt
+
+O prompt foi escrito em partes: papel, números prontos com rótulos, regras e um molde fixo. As expressões `{{ }}` são do n8n e puxam os dados do cliente da rodada atual.
+
+<details>
+<summary><b>Ver o prompt completo</b></summary>
+
+```text
 Papel - Você é uma empresa de assistência técnica chamada Voltex, sua missão é enviar um resumo para o cliente de contrato abaixo, um breve resumo de fechamento
 
 Abertura - Comece o texto cumprimentando pelo nome da empresa do nosso cliente - {{ $('Para cada cliente').item.json.Empresa }}. Nunca mostre nenhum ID de cada uma das empresas.
@@ -99,28 +111,40 @@ VOLTEX Assistência técnica.
 o que está entre colchetes deve ser preenchido com os dados, e o resto do texto deve ser mantido igual
 
 planilha com os dados - {{ JSON.stringify ($json.data) }}
+```
 
-O que aprendi ajustando:
+</details>
 
-Condição perto da linha do molde. Quando a regra do "(inclui R$ … pendente)" estava longe do molde, a IA escrevia "(inclui R$ 0,00)" para quem não tinha pendente.
-Trava contra inventar. Sem o "se a descrição não disser o motivo, não invente um", a IA criava justificativas para os pendentes.
-E-mail em texto puro. No Gmail, o tipo Text mantém as quebras de linha do molde, que no modo HTML somem.
-Aviso de erro
+**O que aprendi ajustando o prompt:**
 
-O fluxo tem um Error Workflow ligado nas configurações (workflows/erro-automacao.json). Se qualquer nó falhar, chega um e-mail avisando qual fluxo e qual nó quebrou. Assim a falha não passa despercebida no fim do mês.
+- **Condição perto do molde:** quando a regra do "(inclui R$ … pendente)" ficava longe da linha do molde, a IA escrevia "(inclui R$ 0)" para quem não tinha pendente.
+- **Trava contra inventar:** sem o "se a descrição não disser o motivo, não invente um", a IA criava justificativas para os pendentes.
+- **E-mail em texto puro:** no Gmail, o tipo `Text` mantém as quebras de linha do molde, que no modo HTML somem.
 
-Como rodar
-Suba o arquivo relatorio-clientes.xlsx no Google Drive e abra como Google Sheets.
-Troque os e-mails da aba CLIENTES pelo seu. Com o + (seu-email+c01@gmail.com), todos os relatórios chegam na sua caixa.
-No n8n, importe os dois arquivos da pasta workflows/ (Import from File).
-Crie as credenciais de Google Sheets, OpenAI e Gmail e selecione-as nos nós.
-Nos nós do Google Sheets, aponte para a sua planilha.
-No fluxo principal, abra Settings → Error Workflow e escolha o fluxo de erro.
-Clique em Execute workflow.
-Ferramentas
-n8n (cloud): Loop Over Items, Aggregate, Google Sheets, OpenAI, Gmail, Error Workflow
-Google Sheets: CONT.SES, SOMASES, PROCX
-OpenAI (GPT): só para escrever o texto
-Uso de IA neste projeto
-Feito por mim: o fluxo no n8n, as fórmulas, o gabarito, o prompt e os testes até os e-mails baterem com o gabarito.
-Com apoio do Claude (IA): explicações de conceitos (loop, Aggregate, expressões), revisão do meu trabalho, a formatação visual da planilha, a aba LEIA-ME e o rascunho deste README, que revisei.
+## Como rodar
+
+1. Baixe `relatorio-clientes.xlsx` e suba no Google Drive como **Planilhas Google**.
+2. Na aba `CLIENTES`, troque os e-mails pelo seu. Com o `+` (`seu-email+c01@gmail.com`), todos os relatórios chegam na sua caixa.
+3. No n8n, importe `workflows/relatorio-por-cliente.json` e `workflows/erro-automacao.json` (menu **⋯ → Import from file**).
+4. Conecte as suas credenciais: **Google Sheets**, **OpenAI** e **Gmail**.
+5. Nos nós **Ler clientes** e **Ler atendimentos do cliente**, escolha a sua cópia da planilha.
+6. No workflow de erro, troque `seu-email@exemplo.com` pelo seu e-mail.
+7. No workflow principal, em **⋯ → Settings → Error Workflow**, escolha o workflow de erro.
+8. Clique em **Execute workflow**.
+
+## Tecnologias
+
+- Google Sheets (CONT.SES, SOMASES, PROCX, formatação condicional)
+- n8n (Manual Trigger, Google Sheets, Loop Over Items, Aggregate, OpenAI, Gmail, Error Trigger)
+- OpenAI
+- Gmail
+
+## Uso de IA neste projeto
+
+- Os dados da planilha foram **gerados com IA**.
+- O acabamento visual da planilha e a aba LEIA-ME foram aplicados por um **agente de IA (Claude) conectado ao Google Sheets**, e o texto deste README foi redigido com ajuda dele.
+- As fórmulas, o gabarito, o fluxo no n8n, o prompt e os testes foram feitos por mim.
+
+---
+
+Feito por **Davi William de Pina**.
